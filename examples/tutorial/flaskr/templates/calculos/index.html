@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+
+{% block title %}Calculadora financeira{% endblock %}
+
+{% block content %}
+
+<h1 class="fw-bold mb-2">Painel financeiro</h1>
+
+<p class="text-muted mb-4">
+    Ferramentas para estimativas financeiras.
+</p>
+
+<div class="row g-4">
+
+    <!-- IRPF -->
+
+    <div class="col-md-6">
+
+        <div class="card shadow-sm h-100">
+
+            <div class="card-body p-4">
+
+                <h4 class="mb-3">Calculadora de IRPF</h4>
+
+                <form method="post">
+
+                    <input type="hidden"
+                           name="tipo"
+                           value="irpf">
+
+                    <div class="mb-3">
+
+                        <label class="form-label">
+                            Salário bruto (R$)
+                        </label>
+
+                        <input type="number"
+                               name="salario"
+                               class="form-control"
+                               step="0.01"
+                               min="0"
+                               required>
+
+                    </div>
+
+                    <button class="btn btn-primary w-100">
+                        Calcular IRPF
+                    </button>
+
+                </form>
+
+                {% if resultado_irpf is not none %}
+
+                <div class="alert alert-success mt-3">
+
+                    <strong>Desconto estimado:</strong>
+
+                    R$ {{ "%.2f"|format(resultado_irpf) }}
+
+                </div>
+
+                {% endif %}
+
+            </div>
+        </div>
+
+    </div>
+
+
+    <!-- RESCISÃO -->
+
+    <div class="col-md-6">
+
+        <div class="card shadow-sm h-100">
+
+            <div class="card-body p-4">
+
+                <h4 class="mb-3">Rescisão trabalhista</h4>
+
+                <form method="post">
+
+                    <input type="hidden"
+                           name="tipo"
+                           value="rescisao">
+
+                    <div class="mb-3">
+
+                        <label class="form-label">
+                            Salário base (R$)
+                        </label>
+
+                        <input type="number"
+                               name="salario"
+                               class="form-control"
+                               step="0.01"
+                               min="0"
+                               required>
+
+                    </div>
+
+                    <div class="mb-3">
+
+                        <label class="form-label">
+                            Meses trabalhados
+                        </label>
+
+                        <input type="number"
+                               name="meses"
+                               class="form-control"
+                               min="0"
+                               max="12"
+                               required>
+
+                    </div>
+
+                    <button class="btn btn-primary w-100">
+                        Calcular rescisão
+                    </button>
+
+                </form>
+
+                {% if resultado_rescisao is not none %}
+
+                <div class="alert alert-success mt-3">
+
+                    <strong>13º proporcional:</strong>
+
+                    R$ {{ "%.2f"|format(resultado_rescisao) }}
+
+                </div>
+
+                {% endif %}
+
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

@@ -1,84 +1,124 @@
-from flask import Blueprint
-from flask import flash
-from flask import g
-from flask import redirect
-from flask import render_template
-from flask import request
-from flask import url_for
-from werkzeug.exceptions import abort
 
-from .auth import login_required
-from .db import get_db
+import os
+import uuid
+
+from functools import wraps
+
+from flask import (
+    Blueprint, render_template, request,
+    redirect, url_for, flash, g, abort,
+    current_app
+)
+
+from werkzeug.utils import secure_filename
+
+from flaskr.models import db, Post
+from flaskr.auth import login_required
+
 
 bp = Blueprint("blog", __name__)
 
 
-@bp.route("/")
-def index():
-    """Show all the posts, most recent first."""
-    db = get_db()
-    posts = db.execute(
-        "SELECT p.id, title, body, created, author_id, username"
-        " FROM post p JOIN user u ON p.author_id = u.id"
-        " ORDER BY created DESC"
-    ).fetchall()
-    return render_template("blog/index.html", posts=posts)
+def salvar_imagem(arquivo):
 
+    if not arquivo or arquivo.filename == "":
+        return None
 
-def get_post(id, check_author=True):
-    """Get a post and its author by id.
+    nome_seguro = secure_filename(arquivo.filename)
+    extensao = os.path.splitext(nome_seguro)[1].lower()
 
-    Checks that the id exists and optionally that the current user is
-    the author.
+    extensoes_permitidas = [
+        ".png", ".jpg", ".jpeg", ".gif", ".webp"
+    ]
 
-    :param id: id of post to get
-    :param check_author: require the current user to be the author
-    :return: the post with author information
-    :raise 404: if a post with the given id doesn't exist
-    :raise 403: if the current user isn't the author
-    """
-    post = (
-        get_db()
-        .execute(
-            "SELECT p.id, title, body, created, author_id, username"
-            " FROM post p JOIN user u ON p.author_id = u.id"
-            " WHERE p.id = ?",
-            (id,),
-        )
-        .fetchone()
+    if extensao not in extensoes_permitidas:
+        return None
+
+    nome_arquivo = f"{uuid.uuid4().hex}{extensao}"
+
+    pasta = os.path.join(
+        current_app.static_folder,
+        "uploads"
     )
 
-    if post is None:
-        abort(404, f"Post id {id} doesn't exist.")
+    os.makedirs(pasta, exist_ok=True)
 
-    if check_author and post["author_id"] != g.user["id"]:
+    arquivo.save(os.path.join(pasta, nome_arquivo))
+
+    return nome_arquivo
+
+
+def obter_post(id):
+
+    post = db.session.get(Post, id)
+
+    if post is None:
+        abort(404)
+
+    if post.author_id != g.user.id:
         abort(403)
 
     return post
 
 
+@bp.route("/")
+def index():
+
+    posts = Post.query.order_by(
+        Post.created.desc()
+    ).all()
+
+    return render_template(
+        "blog/index.html",
+        posts=posts
+    )
+
+
 @bp.route("/create", methods=("GET", "POST"))
 @login_required
 def create():
-    """Create a new post for the current user."""
+
     if request.method == "POST":
+
         title = request.form["title"]
         body = request.form["body"]
-        error = None
+
+        arquivo = request.files.get("imagem_post")
+
+        erro = None
 
         if not title:
-            error = "Title is required."
+            erro = "O título é obrigatório."
 
-        if error is not None:
-            flash(error)
-        else:
-            db = get_db()
-            db.execute(
-                "INSERT INTO post (title, body, author_id) VALUES (?, ?, ?)",
-                (title, body, g.user["id"]),
+        elif not body:
+            erro = "O conteúdo é obrigatório."
+
+        imagem = None
+
+        if erro is None and arquivo and arquivo.filename:
+
+            imagem = salvar_imagem(arquivo)
+
+            if imagem is None:
+                erro = "Formato de imagem inválido."
+
+        if erro is None:
+
+            post = Post(
+                title=title,
+                body=body,
+                author_id=g.user.id,
+                imagem_post=imagem
             )
-            db.commit()
+
+            db.session.add(post)
+            db.session.commit()
+
+            flash("Publicação criada com sucesso!")
+
             return redirect(url_for("blog.index"))
+
+        flash(erro)
 
     return render_template("blog/create.html")
 
@@ -86,40 +126,61 @@ def create():
 @bp.route("/<int:id>/update", methods=("GET", "POST"))
 @login_required
 def update(id):
-    """Update a post if the current user is the author."""
-    post = get_post(id)
+
+    post = obter_post(id)
 
     if request.method == "POST":
+
         title = request.form["title"]
         body = request.form["body"]
-        error = None
+
+        arquivo = request.files.get("imagem_post")
+
+        erro = None
 
         if not title:
-            error = "Title is required."
+            erro = "O título é obrigatório."
 
-        if error is not None:
-            flash(error)
-        else:
-            db = get_db()
-            db.execute(
-                "UPDATE post SET title = ?, body = ? WHERE id = ?", (title, body, id)
-            )
-            db.commit()
+        elif not body:
+            erro = "O conteúdo é obrigatório."
+
+        if erro is None and arquivo and arquivo.filename:
+
+            imagem = salvar_imagem(arquivo)
+
+            if imagem is None:
+                erro = "Formato de imagem inválido."
+            else:
+                post.imagem_post = imagem
+
+        if erro is None:
+
+            post.title = title
+            post.body = body
+
+            db.session.commit()
+
+            flash("Publicação atualizada!")
+
             return redirect(url_for("blog.index"))
 
-    return render_template("blog/update.html", post=post)
+        flash(erro)
+
+    return render_template(
+        "blog/update.html",
+        post=post
+    )
 
 
 @bp.route("/<int:id>/delete", methods=("POST",))
 @login_required
 def delete(id):
-    """Delete a post.
 
-    Ensures that the post exists and that the logged in user is the
-    author of the post.
-    """
-    get_post(id)
-    db = get_db()
-    db.execute("DELETE FROM post WHERE id = ?", (id,))
-    db.commit()
+    post = obter_post(id)
+
+    db.session.delete(post)
+    db.session.commit()
+
+    flash("Publicação excluída!")
+
     return redirect(url_for("blog.index"))

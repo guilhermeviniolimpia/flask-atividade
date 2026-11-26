@@ -1,19 +1,72 @@
 {% extends 'base.html' %}
 
-{% block header %}
-  <h1>{% block title %}Edit "{{ post['title'] }}"{% endblock %}</h1>
-{% endblock %}
+{% block title %}Editar publicação{% endblock %}
 
 {% block content %}
-  <form method="post">
-    <label for="title">Title</label>
-    <input name="title" id="title" value="{{ request.form['title'] or post['title'] }}" required>
-    <label for="body">Body</label>
-    <textarea name="body" id="body">{{ request.form['body'] or post['body'] }}</textarea>
-    <input type="submit" value="Save">
-  </form>
-  <hr>
-  <form action="{{ url_for('blog.delete', id=post['id']) }}" method="post">
-    <input class="danger" type="submit" value="Delete" onclick="return confirm('Are you sure?');">
-  </form>
+
+<div class="row justify-content-center">
+
+    <div class="col-md-8">
+
+        <div class="card shadow-sm">
+
+            <div class="card-body p-4">
+
+                <h2 class="mb-4">Editar publicação</h2>
+
+                <form method="post" enctype="multipart/form-data">
+
+                    <div class="mb-3">
+                        <label class="form-label">Título</label>
+                        <input type="text"
+                               name="title"
+                               value="{{ post.title }}"
+                               class="form-control"
+                               required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Conteúdo</label>
+                        <textarea name="body"
+                                  class="form-control"
+                                  rows="5"
+                                  required>{{ post.body }}</textarea>
+                    </div>
+
+                    {% if post.imagem_post %}
+                    <div class="mb-3">
+                        <p>Imagem atual:</p>
+
+                        <img
+                            src="{{ url_for('static', filename='uploads/' + post.imagem_post) }}"
+                            class="img-thumbnail mb-2"
+                            style="max-height: 200px;">
+                    </div>
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label class="form-label">Nova imagem (opcional)</label>
+                        <input type="file"
+                               name="imagem_post"
+                               class="form-control"
+                               accept="image/*">
+                    </div>
+
+                    <button class="btn btn-primary">
+                        Salvar alterações
+                    </button>
+
+                    <a href="{{ url_for('blog.index') }}"
+                       class="btn btn-secondary">
+                        Cancelar
+                    </a>
+
+                </form>
+
+            </div>
+        </div>
+
+    </div>
+</div>
+
 {% endblock %}
